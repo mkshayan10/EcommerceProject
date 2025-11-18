@@ -1,174 +1,262 @@
-import { useState, useEffect } from "react";
+import React, { useEffect, useState, useMemo } from "react";
+import axios from "axios";
+import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
+
 import {
+  HomeIcon,
+  UserIcon,
+  LogOutIcon,
+  CameraIcon,
   ShoppingBagIcon,
   MessageSquareIcon,
   HeartIcon,
-  LogOutIcon,
-  CameraIcon,
-  HomeIcon,
+  ArrowLeftRightIcon,
+  MoonIcon,
+  SunIcon,
+  ClockIcon,
 } from "lucide-react";
-import { motion } from "framer-motion";
 
-export default function UserDashboard() {
-  const [user, setUser] = useState({
-    name: "",
-    email: "",
-    role: "",
-    profilePic: "",
-    stats: { orders: 5, messages: 2, wishlist: 10 },
-  });
+export default function UserDashboardV8() {
+  const navigate = useNavigate();
+  const token = localStorage.getItem("token");
 
-  useEffect(() => {
-    try {
-      const storedUser = localStorage.getItem("loggedInUser");
-      if (storedUser) {
-        const parsedUser = JSON.parse(storedUser);
-        setUser((prev) => ({
-  ...prev,
-  name: parsedUser.name || parsedUser.user?.name || "No Name",
-  email: parsedUser.email || parsedUser.user?.email || "No Email",
-  role: parsedUser.role || parsedUser.user?.role || "User",
-}));
+  const [user, setUser] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [collapsed, setCollapsed] = useState(false);
 
-      }
+  const [theme, setTheme] = useState(
+    localStorage.getItem("theme") === "dark" ? "dark" : "light"
+  );
 
-      const savedPhoto = localStorage.getItem("userProfilePic");
-      if (savedPhoto) {
-        setUser((prev) => ({ ...prev, profilePic: savedPhoto }));
-      }
-    } catch (err) {
-      console.error("Error reading user:", err);
-    }
+  // Greeting
+  const greeting = useMemo(() => {
+    const hr = new Date().getHours();
+    if (hr < 12) return "Good Morning ✨";
+    if (hr < 18) return "Good Afternoon 🌞";
+    return "Good Evening 🌙";
   }, []);
 
-  const handlePhotoChange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setUser((prev) => ({ ...prev, profilePic: reader.result }));
-      localStorage.setItem("userProfilePic", reader.result);
-    };
-    reader.readAsDataURL(file);
-  };
+  // Apply Theme
+  useEffect(() => {
+    if (theme === "dark") document.documentElement.classList.add("dark");
+    else document.documentElement.classList.remove("dark");
 
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+
+  //----------------------------------------------------------
+  // FETCH PROFILE
+  //----------------------------------------------------------
+  useEffect(() => {
+    async function fetchProfile() {
+      try {
+        const res = await axios.get("http://localhost:3000/api/getprofile", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setUser(res.data);
+      } catch {
+        navigate("/login");
+      }
+    }
+    fetchProfile();
+  }, []);
+
+  //----------------------------------------------------------
+  // FETCH ORDERS
+  //----------------------------------------------------------
+  useEffect(() => {
+    if (!user) return;
+    async function fetchOrders() {
+      const res = await axios.get(`http://localhost:3000/api/orders/${user._id}`);
+      setOrders(res.data || []);
+    }
+    fetchOrders();
+  }, [user]);
+
+  //----------------------------------------------------------
+  // LOGOUT
+  //----------------------------------------------------------
   const handleLogout = () => {
-    localStorage.removeItem("loggedInUser");
-    localStorage.removeItem("userProfilePic");
-    window.location.href = "/";
+    localStorage.clear();
+    navigate("/login");
   };
 
+  if (!user) return <div className="text-center mt-20 text-white">Loading...</div>;
+
+  //----------------------------------------------------------
+  // REUSABLE STAT CARD
+  //----------------------------------------------------------
+  const StatCard = ({ title, value, icon, color }) => (
+    <motion.div
+      whileHover={{ scale: 1.05, boxShadow: "0px 0px 25px rgba(255,255,255,0.25)" }}
+      className={`bg-gradient-to-br ${color} p-[2px] rounded-2xl shadow-lg`}
+    >
+      <div className="bg-black/80 dark:bg-slate-900 p-6 rounded-2xl h-full flex items-center gap-4">
+        <div className="bg-white/10 p-4 rounded-xl backdrop-blur-sm shadow-md">
+          {icon}
+        </div>
+        <div>
+          <p className="text-gray-300 text-sm">{title}</p>
+          <p className="text-3xl font-extrabold text-white drop-shadow-xl">{value}</p>
+        </div>
+      </div>
+    </motion.div>
+  );
+
+  //----------------------------------------------------------
+  // UI
+  //----------------------------------------------------------
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-50 via-white to-blue-100">
-      {/* HEADER */}
-      <header className="bg-gradient-to-r from-blue-700 to-blue-500 text-white px-6 py-4 flex items-center justify-between shadow-md">
-        <h1 className="text-2xl font-bold tracking-tight">User Dashboard</h1>
-        <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-gradient-to-br from-[#0b0f29] via-[#10142f] to-[#0d0f25] text-white flex">
+
+      {/* SIDEBAR */}
+      <motion.aside
+        animate={{ width: collapsed ? 90 : 260 }}
+        className="h-screen sticky top-0 bg-black/40 backdrop-blur-xl border-r border-white/10 shadow-2xl"
+      >
+        <div className="p-4 flex items-center gap-3">
+          <img
+            src={user.profilePic || "https://cdn-icons-png.flaticon.com/512/149/149071.png"}
+            className="w-12 h-12 rounded-full border-2 border-purple-500 shadow-lg"
+          />
+          {!collapsed && (
+            <div className="leading-tight">
+              <h2 className="font-semibold">{user.name}</h2>
+              <p className="text-sm text-gray-400">{user.email}</p>
+            </div>
+          )}
+
           <button
-            onClick={() => (window.location.href = "/")}
-            className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-4 py-2 rounded-lg transition"
+            onClick={() => setCollapsed(!collapsed)}
+            className="ml-auto text-gray-400 hover:text-white transition"
           >
-            <HomeIcon className="w-4 h-4" />
-            Home
-          </button>
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-4 py-2 rounded-lg transition"
-          >
-            <LogOutIcon className="w-4 h-4" />
-            Logout
+            <ArrowLeftRightIcon className="w-5 h-5" />
           </button>
         </div>
-      </header>
+
+        {/* SIDEBAR MENU */}
+        <nav className="p-3 space-y-2">
+          <button
+            className="flex items-center gap-4 p-3 rounded-xl hover:bg-white/10 transition"
+            onClick={() => navigate("/")}
+          >
+            <HomeIcon className="w-5" />
+            {!collapsed && "Home"}
+          </button>
+
+          <button
+            className="flex items-center gap-4 p-3 rounded-xl hover:bg-white/10 transition"
+            onClick={() => navigate("/orders")}
+          >
+            <ShoppingBagIcon className="w-5" />
+            {!collapsed && "My Orders"}
+          </button>
+
+          <button
+            className="flex items-center gap-4 p-3 rounded-xl hover:bg-white/10 transition"
+            onClick={() => navigate("/user")}
+          >
+            <UserIcon className="w-5" />
+            {!collapsed && "Profile"}
+          </button>
+
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-4 p-3 rounded-xl hover:bg-red-500/20 text-red-400 transition"
+          >
+            <LogOutIcon className="w-5" />
+            {!collapsed && "Logout"}
+          </button>
+        </nav>
+
+        <div className="mt-4 p-4 flex items-center justify-between">
+          {!collapsed && <p className="text-xs text-gray-400">Theme</p>}
+          <button
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            className="bg-white/10 p-2 rounded-xl"
+          >
+            {theme === "dark" ? <SunIcon className="w-5" /> : <MoonIcon className="w-5" />}
+          </button>
+        </div>
+      </motion.aside>
 
       {/* MAIN CONTENT */}
-      <main className="flex-1 flex flex-col items-center p-8">
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="bg-white shadow-xl rounded-3xl p-8 w-full max-w-lg text-center relative border border-gray-100"
-        >
-          {/* PROFILE IMAGE */}
-          <div className="relative w-28 h-28 mx-auto">
-            <img
-              src={
-                user.profilePic ||
-                "https://cdn-icons-png.flaticon.com/512/149/149071.png"
-              }
-              alt="Profile"
-              className="w-28 h-28 rounded-full border-4 border-blue-500 object-cover shadow-sm"
-            />
-            <label className="absolute bottom-1 right-1 bg-blue-600 p-2 rounded-full cursor-pointer hover:bg-blue-700 transition">
-              <CameraIcon className="w-4 h-4 text-white" />
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoChange}
-                className="hidden"
-              />
-            </label>
-          </div>
-
-          {/* USER DETAILS */}
-          <h2 className="text-2xl font-semibold mt-4 text-gray-800">
-            {user.name || "User"}
-          </h2>
-          <p className="text-gray-500">{user.email || "example@gmail.com"}</p>
-          <span className="inline-block mt-2 px-4 py-1 text-sm bg-blue-100 text-blue-700 font-medium rounded-full">
-            {user.role || "User"}
-          </span>
-        </motion.div>
-
-        {/* STATS SECTION */}
+      <main className="flex-1 p-10">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.5 }}
-          className="grid grid-cols-1 sm:grid-cols-3 gap-6 mt-10 w-full max-w-4xl"
+          className="mb-10"
         >
-          {[
-            {
-              title: "Orders",
-              count: user.stats.orders,
-              icon: <ShoppingBagIcon className="w-10 h-10 text-green-500" />,
-              color: "text-green-600",
-            },
-            {
-              title: "Messages",
-              count: user.stats.messages,
-              icon: <MessageSquareIcon className="w-10 h-10 text-yellow-500" />,
-              color: "text-yellow-600",
-            },
-            {
-              title: "Wishlist",
-              count: user.stats.wishlist,
-              icon: <HeartIcon className="w-10 h-10 text-pink-500" />,
-              color: "text-pink-600",
-            },
-          ].map((item, index) => (
-            <motion.div
-              key={index}
-              whileHover={{ scale: 1.05 }}
-              className="bg-white p-6 rounded-2xl shadow-md hover:shadow-xl transition flex flex-col items-center border border-gray-100"
-            >
-              {item.icon}
-              <h3 className="text-lg font-semibold mt-2 text-gray-700">
-                {item.title}
-              </h3>
-              <p className={`text-3xl font-bold ${item.color}`}>
-                {item.count}
-              </p>
-            </motion.div>
-          ))}
+          <p className="text-gray-400">{greeting}</p>
+          <h1 className="text-4xl font-extrabold text-white drop-shadow-md">
+            {user.name}
+          </h1>
         </motion.div>
-      </main>
 
-      {/* FOOTER */}
-      <footer className="bg-white/80 backdrop-blur text-gray-500 text-center py-4 border-t mt-8">
-        © {new Date().getFullYear()} <b>User Dashboard</b> — Crafted with 💙 by{" "}
-        <span className="text-blue-600">You</span>
-      </footer>
+        {/* STATS */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+
+          <StatCard
+            title="Orders"
+            value={orders.length}
+            icon={<ShoppingBagIcon className="w-8 h-8 text-green-300" />}
+            color="from-green-500/30 to-green-700/40"
+          />
+
+          <StatCard
+            title="Wishlist"
+            value={user?.stats?.wishlist || 0}
+            icon={<HeartIcon className="w-8 h-8 text-pink-300" />}
+            color="from-pink-500/30 to-pink-700/40"
+          />
+
+          <StatCard
+            title="Messages"
+            value={user?.stats?.messages || 0}
+            icon={<MessageSquareIcon className="w-8 h-8 text-yellow-300" />}
+            color="from-yellow-500/30 to-yellow-700/40"
+          />
+        </div>
+
+        {/* RECENT ORDERS */}
+        <div className="mt-12 bg-white/5 backdrop-blur-lg p-6 rounded-3xl border border-white/10">
+          <h2 className="text-xl font-semibold mb-4">📦 Recent Orders</h2>
+
+          {orders.length === 0 ? (
+            <p className="text-gray-400">No recent orders.</p>
+          ) : (
+            <div className="space-y-4">
+              {orders.slice(0, 5).map((o) => (
+                <motion.div
+                  key={o._id}
+                  whileHover={{ scale: 1.01 }}
+                  className="p-4 rounded-xl bg-white/10 border border-white/10 flex justify-between"
+                >
+                  <div>
+                    <p className="font-medium">Order #{o._id.slice(-6)}</p>
+                    <p className="text-sm text-gray-400">
+                      {new Date(o.createdAt).toLocaleString()}
+                    </p>
+                  </div>
+
+                  <div className="text-right">
+                    <p className="font-semibold">₹{o.totalAmount}</p>
+                    <span className="px-3 py-1 rounded-full text-xs bg-white/20">
+                      {o.status}
+                    </span>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* FOOTER */}
+        <footer className="mt-10 text-center text-gray-500 text-sm">
+          Premium Neon Dashboard © {new Date().getFullYear()}
+        </footer>
+      </main>
     </div>
   );
 }

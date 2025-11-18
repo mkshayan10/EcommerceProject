@@ -1,47 +1,72 @@
 import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import mongoose from "mongoose";
-
 
 export default function Login() {
   const navigate = useNavigate();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
   const handleLogin = async (e) => {
-  e.preventDefault();
-  setError("");
+    e.preventDefault();
+    setError("");
 
-  try {
-    const res = await axios.post("http://localhost:3000/api/login", {
-      email,
-      password,
-    });
+    try {
+      const res = await axios.post("http://localhost:3000/api/login", {
+        email,
+        password,
+      });
 
-    const userData = res.data.user;
-    if (!userData || !userData._id) {
-      setError("Invalid response from server.");
-      return;
+      if (res.status === 200 && res.data.user) {
+        const { token, role, name, email, _id, profilePic } = res.data.user;
+
+        // Save token & role
+        localStorage.setItem("token", token);
+        localStorage.setItem("role", role);
+
+        // Save common user object
+        localStorage.setItem(
+          "loggedInUser",
+          JSON.stringify({
+            _id,
+            name,
+            email,
+            role,
+            token,
+            profilePic: profilePic || "",
+          })
+        );
+
+        // Save admin details separately
+        if (role === "admin") {
+          localStorage.setItem(
+            "admin",
+            JSON.stringify({
+              _id,
+              name,
+              email,
+              profilePic: profilePic || "",
+            })
+          );
+        }
+
+        alert("Login successful!");
+
+        if (role === "admin") {
+          navigate("/admin");
+        } else {
+          navigate("/user");
+        }
+      } else {
+        setError("Invalid credentials");
+      }
+    } catch (err) {
+      console.error("Login error:", err);
+      setError("Login failed. Please try again.");
     }
-
-    // ✅ Store only minimal data
-    localStorage.setItem(
-      "loggedInUser",
-      JSON.stringify({
-        _id: userData._id,
-        role: userData.role,
-      })
-    );
-
-    alert(`Welcome ${userData.name}!`);
-    navigate("/");
-  } catch (err) {
-    setError(err.response?.data?.message || "Invalid email or password");
-  }
-};
-
+  };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-100">
@@ -78,13 +103,6 @@ export default function Login() {
             Login
           </button>
         </form>
-
-        <p className="text-center mt-4 text-sm text-gray-600">
-          Don’t have an account?{" "}
-          <a href="/register" className="text-blue-600 hover:underline">
-            Register
-          </a>
-        </p>
       </div>
     </div>
   );
